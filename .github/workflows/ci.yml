@@ -1,0 +1,59 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  build-and-test:
+    runs-on: ubuntu-latest
+
+    # Real Postgres so the conformance suite can exercise the Prisma adapter.
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: app_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+
+    env:
+      DATABASE_URL: postgresql://postgres:postgres@localhost:5432/app_test
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+
+      - run: npm ci
+
+      - name: Generate Prisma client
+        run: npx prisma generate
+
+      - name: Type-check
+        run: npm run typecheck
+
+      # Default suite — runs against the in-memory adapter, no DB needed.
+      - name: Unit tests (memory)
+        run: npm test
+
+      # Push the schema to the throwaway Postgres, then run the SAME repository
+      # contract against the real Prisma adapter.
+      - name: Sync schema to Postgres
+        run: npx prisma db push --skip-generate
+
+      - name: Conformance tests (prisma)
+        run: npm run test:conformance
+        env:
+          RUN_PRISMA_CONFORMANCE: 'true'

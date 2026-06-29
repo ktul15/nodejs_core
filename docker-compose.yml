@@ -1,0 +1,32 @@
+# Local Postgres for DATABASE_PROVIDER=postgresql.
+# Credentials match the DATABASE_URL in .env.example:
+#   postgresql://user:password@localhost:5432/myapp
+#
+# Usage:
+#   docker compose up -d            # start Postgres in the background
+#   npm run prisma:push             # create the schema (or prisma:migrate)
+#   DATABASE_PROVIDER=postgresql npm run dev
+#   docker compose down             # stop (keeps data)
+#   docker compose down -v          # stop and wipe the volume
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: nodejs_core_postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: user
+      POSTGRES_PASSWORD: password
+      POSTGRES_DB: myapp
+    ports:
+      - '5432:5432'
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      # Readiness gate so `depends_on: condition: service_healthy` works for an app service.
+      test: ['CMD-SHELL', 'pg_isready -U user -d myapp']
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+volumes:
+  pgdata:

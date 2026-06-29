@@ -1,0 +1,17 @@
+process.env.NODE_ENV = 'test';
+process.env.DATABASE_PROVIDER = 'memory';
+process.env.APP_NAME = 'TestApp';
+process.env.JWT_ACCESS_SECRET = 'test_access_secret_must_be_at_least_32_chars';
+process.env.JWT_REFRESH_SECRET = 'test_refresh_secret_must_be_at_least_32_chars';
+process.env.JWT_ACCESS_EXPIRY = '15m';
+process.env.JWT_REFRESH_EXPIRY = '7d';
+process.env.SMTP_HOST = 'smtp.example.com';
+process.env.SMTP_PORT = '587';
+process.env.SMTP_USER = 'test@example.com';
+process.env.SMTP_PASS = 'testpass';
+process.env.EMAIL_FROM = 'noreply@example.com';
+process.env.FRONTEND_URL = 'http://localhost:3001';
+process.env.MODULE_NOTIFICATIONS = 'false';
+process.env.MODULE_STORAGE = 'false';
+process.env.MODULE_PAYMENTS = 'false';
+process.env.MODULE_ADMIN = 'true';
