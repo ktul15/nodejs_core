@@ -19,7 +19,8 @@ npm run test:conformance  # run the repository contract against the real Prisma 
 npm run typecheck         # tsc --noEmit
 npm run prisma:generate   # regenerate Prisma client after editing prisma/schema.prisma
 npm run prisma:migrate    # prisma migrate dev (Postgres only)
-docker compose up -d      # local Postgres (matches .env.example DATABASE_URL); see docker-compose.yml
+docker compose up --build -d  # full stack: postgres -> migrate -> app (see Dockerfile/docker-compose.yml)
+docker compose up -d postgres # just local Postgres; run the app on the host
 ```
 
 **Node ≥ 20 is required** (jest 30's resolver uses `module.isBuiltin`, absent in Node < 18.6). An `.nvmrc` pins 20 and `package.json#engines` enforces `>=20`. If `npm test` dies with "Module ts-jest not found", you're on the wrong Node — `nvm use`.

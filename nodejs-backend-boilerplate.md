@@ -176,16 +176,24 @@ npm run dev
 
 The app boots with the in-memory store — no Postgres.
 
-### Local Postgres (Docker)
+### Full stack in Docker
 
-`docker-compose.yml` runs a `postgres:16-alpine` whose credentials match the `DATABASE_URL` in `.env.example`:
+`Dockerfile` is a two-stage build (Debian slim; build → lean prod runtime with only prod deps + the generated Prisma client, runs as non-root, with a `/health` HEALTHCHECK). `docker-compose.yml` brings up the whole stack — Postgres, a one-shot schema migration, then the app — in one command:
 
 ```bash
-docker compose up -d       # Postgres on localhost:5432 (user/password/myapp)
-npm run prisma:generate
-npm run prisma:push        # create the schema (or prisma:migrate for migration history)
+docker compose up --build -d   # postgres -> migrate (prisma db push) -> app
+curl localhost:3000/health     # { status: 'ok', provider: 'postgresql', db: 'up' }
+docker compose down            # stop (keeps data); add -v to wipe the volume
+```
+
+The `migrate` service is built from the `builder` stage (it carries the Prisma CLI the runtime image omits); `app` waits for it via `service_completed_successfully`, so the schema always exists before the app accepts traffic. Demo secrets are baked in for a standalone boot — override `JWT_*`, `SMTP_*`, etc. via a `.env` file or the shell; cloud modules are off by default.
+
+### Just local Postgres (app on the host)
+
+```bash
+docker compose up -d postgres   # Postgres on localhost:5432 (user/password/myapp)
+npm run prisma:generate && npm run prisma:push
 DATABASE_PROVIDER=postgresql npm run dev
-docker compose down        # stop (keeps data); add -v to wipe the volume
 ```
 
 ### Production (Prisma + PostgreSQL)

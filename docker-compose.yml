@@ -1,14 +1,61 @@
-# Local Postgres for DATABASE_PROVIDER=postgresql.
-# Credentials match the DATABASE_URL in .env.example:
-#   postgresql://user:password@localhost:5432/myapp
+# Local stack: Postgres + schema migration + the app, all containerized.
 #
-# Usage:
-#   docker compose up -d            # start Postgres in the background
-#   npm run prisma:push             # create the schema (or prisma:migrate)
-#   DATABASE_PROVIDER=postgresql npm run dev
-#   docker compose down             # stop (keeps data)
-#   docker compose down -v          # stop and wipe the volume
+# One command brings everything up in order (postgres -> migrate -> app):
+#   docker compose up --build -d
+#   curl localhost:3000/health        # -> { status: 'ok', provider: 'postgresql', db: 'up' }
+#   docker compose down               # stop (keeps data); add -v to wipe the volume
+#
+# Override secrets via a .env file in this dir or the shell, e.g. JWT_ACCESS_SECRET=...
 services:
+  # One-shot: pushes the Prisma schema, then exits. Built from the `builder` stage
+  # because it carries the Prisma CLI (the lean runtime image does not). `app`
+  # waits for this to finish via service_completed_successfully. Idempotent.
+  migrate:
+    build:
+      context: .
+      target: builder
+    container_name: nodejs_core_migrate
+    restart: 'no'
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgresql://user:password@postgres:5432/myapp
+    command: ['npx', 'prisma', 'db', 'push', '--skip-generate']
+
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: nodejs_core_app
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+    ports:
+      - '3000:3000'
+    environment:
+      NODE_ENV: production
+      PORT: '3000'
+      APP_NAME: nodejs_core
+      DATABASE_PROVIDER: postgresql
+      # Service-network host is `postgres`, not localhost.
+      DATABASE_URL: postgresql://user:password@postgres:5432/myapp
+      # Demo secrets — override in .env / shell for anything real (must be >= 32 chars).
+      JWT_ACCESS_SECRET: ${JWT_ACCESS_SECRET:-dev_access_secret_change_me_0123456789}
+      JWT_REFRESH_SECRET: ${JWT_REFRESH_SECRET:-dev_refresh_secret_change_me_0123456789}
+      EMAIL_FROM: ${EMAIL_FROM:-dev@example.com}
+      SMTP_HOST: ${SMTP_HOST:-localhost}
+      SMTP_PORT: ${SMTP_PORT:-1025}
+      SMTP_USER: ${SMTP_USER:-dev}
+      SMTP_PASS: ${SMTP_PASS:-dev}
+      # Cloud modules need real creds — off by default so the stack boots standalone.
+      MODULE_NOTIFICATIONS: ${MODULE_NOTIFICATIONS:-false}
+      MODULE_STORAGE: ${MODULE_STORAGE:-false}
+      MODULE_PAYMENTS: ${MODULE_PAYMENTS:-false}
+
   postgres:
     image: postgres:16-alpine
     container_name: nodejs_core_postgres
@@ -22,7 +69,7 @@ services:
     volumes:
       - pgdata:/var/lib/postgresql/data
     healthcheck:
-      # Readiness gate so `depends_on: condition: service_healthy` works for an app service.
+      # Readiness gate so `depends_on: condition: service_healthy` works downstream.
       test: ['CMD-SHELL', 'pg_isready -U user -d myapp']
       interval: 5s
       timeout: 5s
