@@ -8,6 +8,11 @@ describe('observability', () => {
     expect(res.headers['x-request-id']).toBeTruthy();
   });
 
+  it('leaves trust proxy off by default (TRUST_PROXY unset)', () => {
+    // Safe default: don't trust X-Forwarded-For unless explicitly configured.
+    expect(app.get('trust proxy')).toBe(false);
+  });
+
   it('echoes an inbound request id', async () => {
     const res = await request(app).get('/health').set('X-Request-Id', 'test-123');
     expect(res.headers['x-request-id']).toBe('test-123');

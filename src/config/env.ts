@@ -8,6 +8,9 @@ const envSchema = z
     FRONTEND_URL: z.string().default('http://localhost:3001'),
     // Comma-separated CORS allowlist. Empty -> falls back to FRONTEND_URL only.
     CORS_ORIGINS: z.string().optional(),
+    // Express `trust proxy` value: hop count ("1"), "loopback"/subnet/CSV, or true/false.
+    // Unset = off (safe for local / no proxy). Set per deploy. See app.ts.
+    TRUST_PROXY: z.string().optional(),
 
     DATABASE_PROVIDER: z.enum(['memory', 'postgresql']).default('memory'),
     DATABASE_URL: z.string().optional(),

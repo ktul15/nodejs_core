@@ -3,8 +3,9 @@ import { env } from '../../config/env';
 
 // SCALING NOTE — these use express-rate-limit's default in-memory store, so counters
 // live in this process's heap. Single instance only:
-//   - Behind a proxy/LB you MUST set `app.set('trust proxy', ...)` or every client is
-//     keyed by the proxy IP (one shared bucket). express-rate-limit warns about this.
+//   - Behind a proxy/LB you MUST set the TRUST_PROXY env (see app.ts) or every client
+//     is keyed by the proxy IP (one shared bucket). Do NOT use a blanket `true` — it
+//     lets clients spoof X-Forwarded-For and bypass the limiter; use a hop count.
 //   - With >1 replica each process has its own counters, so the effective limit is
 //     ~N× the configured max and restarts reset the window. Swap in a shared store
 //     (`rate-limit-redis`) or rate-limit at the edge (CDN/API gateway) when scaling out.

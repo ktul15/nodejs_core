@@ -28,6 +28,18 @@ if (env.MODULE_PAYMENTS) {
 
 const app = express();
 
+// Trust proxy — REQUIRED for correct client IPs (req.ip, rate limiting) behind a
+// proxy/LB, but security-sensitive: a blanket `true` lets clients spoof
+// X-Forwarded-For and bypass the rate limiter, so it's off by default and set
+// explicitly per deploy. TRUST_PROXY accepts: a hop count ("1" for most PaaS),
+// "loopback"/a subnet/CSV, or "true"/"false".
+if (env.TRUST_PROXY) {
+  const v = env.TRUST_PROXY.trim();
+  const setting: boolean | number | string =
+    v === 'true' ? true : v === 'false' ? false : /^\d+$/.test(v) ? Number(v) : v;
+  app.set('trust proxy', setting);
+}
+
 // CORS allowlist: explicit CORS_ORIGINS, or just the frontend origin by default.
 // Requests with no Origin header (curl, server-to-server, same-origin) are allowed.
 const corsOrigins =
