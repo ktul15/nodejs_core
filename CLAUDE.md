@@ -63,7 +63,7 @@ This is the most important thing to understand before touching a module.
 - **Tokens at rest**: email-verification and password-reset tokens are stored as **SHA-256 hashes**; the raw token is only emailed. Verification tokens expire in 24h, reset tokens in 10 minutes.
 - **Brute-force lockout**: `MAX_FAILED_LOGIN_ATTEMPTS` (5) failed logins lock the account for `LOGIN_LOCK_WINDOW_MS` (15 min). Constants live in `src/modules/user/user.repository.ts`.
 - **Password policy** (`auth.schema.ts`): 8–128 chars, must include lower + upper + digit.
-- **Rate limiting**: `globalRateLimiter` + `authRateLimiter`; both **skip when `NODE_ENV=test`** (shared IP-keyed state makes tests flaky otherwise).
+- **Rate limiting**: `globalRateLimiter` + `authRateLimiter`; both **skip when `NODE_ENV=test`** (shared IP-keyed state makes tests flaky otherwise). **In-memory store — single-instance only** (see Known limitations).
 - **Email failures are non-fatal** — `emailService` swallows and logs them.
 - `env.ts` **crash-fasts**: invalid/missing env → `process.exit(1)` via Zod `safeParse`.
 
@@ -109,3 +109,4 @@ Features are toggled by env, not by deleting code. In `src/app.ts`, routes are `
 ## Known limitations (intentionally open)
 
 - The in-memory adapter is **non-persistent and single-process** — dev/test/demo only.
+- **Rate limiters use an in-memory store (`src/shared/middleware/rateLimiter.ts`).** Counters live in the process heap, so they're correct for a single instance only. Two caveats when scaling: (1) behind a proxy/LB, set `app.set('trust proxy', ...)` or every client is keyed by the proxy IP; (2) with >1 replica each process counts independently, so the effective limit is ~N× the configured `max` and restarts reset the window. Fix by swapping in a shared store (`rate-limit-redis`) or rate-limiting at the edge (CDN/API gateway). Note the **per-account brute-force lockout is DB-backed** (Prisma) and stays correct across replicas — only the IP rate limiter is affected.
